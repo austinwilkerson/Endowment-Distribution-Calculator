@@ -3,157 +3,505 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Endowment Calculator</title>
+    <meta
+      name="description"
+      content="Model charitable endowment distributions, spending policies, inflation-adjusted purchasing power, and administrative fee drag over time."
+    />
+    <title>Endowment Distribution Calculator</title>
     <link rel="stylesheet" href="styles.css" />
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.js"
+      integrity="sha384-4W8gMhOYqk0FPg9sAMkb3g/P2fXtzbUyDUUgMlA1EEig8z/U/13EYUjErc1H382b"
+      crossorigin="anonymous"
+      defer
+    ></script>
+    <script type="module" src="app.js"></script>
   </head>
   <body>
     <div class="page">
-      <header>
-        <h1>Endowment Calculator</h1>
-        <p>Model quarterly endowment performance with contributions, spending, and fees.</p>
+      <header class="site-header">
+        <div class="header-title">
+          <p class="eyebrow">Institutional Endowment Modeling</p>
+          <h1>Endowment Distribution Calculator</h1>
+          <p class="subtitle">
+            Evaluate spending policies, inflation-adjusted purchasing power, market shocks,
+            and long-term administrative fee drag.
+          </p>
+        </div>
+
+        <div class="header-controls no-print" aria-label="Display controls">
+          <div class="segmented-control" role="group" aria-label="Dollar display basis">
+            <button
+              type="button"
+              id="basis-nominal"
+              class="segment-btn is-active"
+              aria-pressed="true"
+            >
+              Nominal ($)
+            </button>
+            <button
+              type="button"
+              id="basis-real"
+              class="segment-btn"
+              aria-pressed="false"
+            >
+              Real (Today&rsquo;s $)
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="print-report"
+            class="btn-secondary"
+            aria-label="Print board packet report"
+          >
+            Print / PDF
+          </button>
+
+          <button
+            type="button"
+            id="theme-toggle"
+            class="btn-secondary btn-icon"
+            aria-label="Toggle dark mode"
+            aria-pressed="false"
+          >
+            <span id="theme-toggle-label">Dark</span>
+          </button>
+        </div>
       </header>
 
-      <section class="top-grid">
-        <div class="card">
-          <h2>Endowment Details</h2>
-          <form id="inputs-form">
-            <div class="grid">
-              <label>
-                Initial Gift Amount ($)
-                <input type="number" id="initial-gift" value="10000000" min="0" step="1000" />
-              </label>
-              <label>
-                Annual Contribution ($)
-                <input type="number" id="annual-contribution" value="0" min="0" step="1000" />
-              </label>
-              <label>
-                Expected Annual Investment Return (%)
-                <input type="number" id="annual-return" value="8.4" min="0" step="0.1" />
-              </label>
-              <label>
-                Annual Spending Rate (%)
-                <input type="number" id="spending-rate" value="3.5" min="0" step="0.1" />
-              </label>
-              <label>
-                Administrative Fees (%)
-                <input type="number" id="admin-fee" value="0.44" min="0" step="0.01" />
-              </label>
-              <label>
-                Time Period (Years)
-                <input type="number" id="years" value="100" min="1" step="1" />
-              </label>
+      <section
+        id="print-assumptions"
+        class="card print-only"
+        aria-label="Projection assumptions summary"
+      ></section>
+
+      <main>
+        <section class="top-grid" aria-label="Configuration and projection summary">
+          <div class="card config-card no-print">
+            <div class="card-header">
+              <h2>Model Parameters</h2>
+              <span class="badge">Quarterly Accrual</span>
             </div>
 
-            <div class="toggle-row">
-              <label class="checkbox">
-                <input type="checkbox" id="smoothing-toggle" />
-                Enable smoothing
-              </label>
-              <label id="smoothing-window-wrapper" class="hidden">
-                Smoothing window (quarters)
-                <input type="number" id="smoothing-window" value="12" min="1" step="1" />
-              </label>
+            <div class="presets-block" role="group" aria-label="Scenario stress-test presets">
+              <span class="presets-label">Scenarios</span>
+              <div class="preset-pills" id="preset-buttons">
+                <button type="button" class="preset-btn is-active" data-preset="baseline">
+                  Baseline 8.4%
+                </button>
+                <button type="button" class="preset-btn" data-preset="conservative">
+                  Conservative 5.5%
+                </button>
+                <button type="button" class="preset-btn" data-preset="highInflation">
+                  High Inflation 5%
+                </button>
+                <button type="button" class="preset-btn" data-preset="earlyDrawdown">
+                  Early Drawdown (-25% Yr 1&ndash;2)
+                </button>
+              </div>
             </div>
 
-            <div class="actions">
-              <button type="submit">Run Projection</button>
-              <span class="helper">Quarterly distributions are always on.</span>
-            </div>
-          </form>
-        </div>
+            <form id="inputs-form" novalidate>
+              <div class="form-grid">
+                <label class="field">
+                  <span>Initial Gift ($)</span>
+                  <input
+                    type="number"
+                    id="initial-gift"
+                    value="10000000"
+                    min="0"
+                    step="10000"
+                    inputmode="decimal"
+                  />
+                </label>
 
-        <div class="card">
-          <h2>Projection Results</h2>
-          <div class="summary-grid">
-            <div class="summary-card">
-              <h3>Total Contributions</h3>
-              <p id="total-contributions">$0</p>
-            </div>
-            <div class="summary-card">
-              <h3>Investment Growth</h3>
-              <p id="investment-growth">$0</p>
-            </div>
-            <div class="summary-card">
-              <h3>Total Distributions</h3>
-              <p id="total-distributions">$0</p>
-            </div>
-            <div class="summary-card">
-              <h3>Total Admin Fees</h3>
-              <p id="total-admin-fees">$0</p>
-            </div>
-            <div class="summary-card">
-              <h3>Final Endowment Value</h3>
-              <p id="final-value">$0</p>
-            </div>
-          </div>
-        </div>
-      </section>
+                <label class="field">
+                  <span>Annual Contribution ($)</span>
+                  <input
+                    type="number"
+                    id="annual-contribution"
+                    value="0"
+                    min="0"
+                    step="10000"
+                    inputmode="decimal"
+                  />
+                </label>
 
-      <section class="card">
-        <h2>Administrative Fee Impact</h2>
-        <p class="muted">
-          Compare endowment outcomes with and without administrative fees to see how fees compound over time.
-        </p>
-        <div class="impact-grid">
-          <div class="impact-card">
-            <h3>Final Value (With Fees)</h3>
-            <p id="final-with-fees">$0</p>
-          </div>
-          <div class="impact-card">
-            <h3>Final Value (No Fees)</h3>
-            <p id="final-without-fees">$0</p>
-          </div>
-          <div class="impact-card">
-            <h3>Difference Attributable to Fees</h3>
-            <p id="fee-difference">$0</p>
-          </div>
-          <div class="impact-card">
-            <h3>Total Fees Paid</h3>
-            <p id="fees-paid">$0</p>
-          </div>
-        </div>
-        <div class="chart-single">
-          <canvas id="fee-impact-chart"></canvas>
-        </div>
-      </section>
+                <label class="field">
+                  <span>Expected Annual Return (%)</span>
+                  <input
+                    type="number"
+                    id="annual-return"
+                    value="8.4"
+                    min="-50"
+                    max="50"
+                    step="0.1"
+                    inputmode="decimal"
+                  />
+                </label>
 
-      <section class="card">
-        <h2>Growth Projection</h2>
-        <div class="chart-grid">
-          <div>
-            <canvas id="endowment-chart"></canvas>
-          </div>
-          <div>
-            <canvas id="distribution-chart"></canvas>
-          </div>
-        </div>
-      </section>
+                <label class="field">
+                  <span>Expected Inflation Rate (%)</span>
+                  <input
+                    type="number"
+                    id="inflation-rate"
+                    value="2.5"
+                    min="-10"
+                    max="25"
+                    step="0.1"
+                    inputmode="decimal"
+                  />
+                </label>
 
-      <section class="card">
-        <div class="table-header">
-          <h2>Year-by-Year Breakdown</h2>
-          <button id="export-csv" type="button">Export CSV</button>
-        </div>
-        <div class="table-wrapper">
-          <table>
-            <thead>
-              <tr>
-                <th>Year</th>
-                <th>Starting Balance</th>
-                <th>Total Contributions</th>
-                <th>Total Distributions</th>
-                <th>Total Admin Fees</th>
-                <th>Investment Growth</th>
-                <th>Ending Balance</th>
-              </tr>
-            </thead>
-            <tbody id="breakdown-body"></tbody>
-          </table>
-        </div>
-      </section>
+                <label class="field">
+                  <span>Annual Spending Rate (%)</span>
+                  <input
+                    type="number"
+                    id="spending-rate"
+                    value="3.5"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    inputmode="decimal"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>Admin Fee (% of Current AUM)</span>
+                  <input
+                    type="number"
+                    id="admin-fee"
+                    value="0.44"
+                    min="0"
+                    max="25"
+                    step="0.01"
+                    inputmode="decimal"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>Time Horizon (Years)</span>
+                  <input
+                    type="number"
+                    id="years"
+                    value="100"
+                    min="1"
+                    max="150"
+                    step="1"
+                    inputmode="numeric"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>Spending Policy</span>
+                  <select id="spending-policy">
+                    <option value="moving-average">Moving Average (% of Market Value)</option>
+                    <option value="hybrid">Hybrid (Yale / Stanford Rule)</option>
+                    <option value="constant-real">Constant Real Dollar</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="policy-moving-average" class="policy-panel">
+                <div class="inline-controls">
+                  <label class="checkbox-field">
+                    <input type="checkbox" id="smoothing-toggle" checked />
+                    <span>Enable trailing smoothing</span>
+                  </label>
+
+                  <label id="smoothing-window-wrapper" class="field compact-field">
+                    <span>Trailing Quarters (1&ndash;20)</span>
+                    <input
+                      type="number"
+                      id="smoothing-window"
+                      value="12"
+                      min="1"
+                      max="20"
+                      step="1"
+                      inputmode="numeric"
+                    />
+                  </label>
+                </div>
+                <p class="field-hint">
+                  Distributions are calculated on the trailing average market value; administrative
+                  fees are always assessed on current AUM.
+                </p>
+              </div>
+
+              <div id="policy-hybrid" class="policy-panel hidden">
+                <div class="inline-controls">
+                  <label class="field compact-field">
+                    <span>Prior-Year Spending Weight (%)</span>
+                    <input
+                      type="number"
+                      id="hybrid-weight"
+                      value="70"
+                      min="0"
+                      max="100"
+                      step="5"
+                      inputmode="numeric"
+                    />
+                  </label>
+                </div>
+                <p class="field-hint" id="hybrid-hint">
+                  70% prior-year distribution grown by inflation + 30% target spending rate &times;
+                  current market value.
+                </p>
+              </div>
+
+              <div id="policy-constant-real" class="policy-panel hidden">
+                <p class="field-hint">
+                  Year 1 spending equals the target rate times the initial gift, then grows with
+                  inflation each year to preserve grant purchasing power.
+                </p>
+              </div>
+
+              <div class="shock-panel">
+                <span class="shock-title">Optional Early Market Shock (Sequence-of-Returns Risk)</span>
+                <div class="shock-grid">
+                  <label class="field">
+                    <span>Shock Duration (Years, 0 = Off)</span>
+                    <input
+                      type="number"
+                      id="shock-years"
+                      value="0"
+                      min="0"
+                      max="10"
+                      step="1"
+                      inputmode="numeric"
+                    />
+                  </label>
+                  <label class="field">
+                    <span>Shock Annual Return (%)</span>
+                    <input
+                      type="number"
+                      id="shock-return"
+                      value="-25"
+                      min="-50"
+                      max="50"
+                      step="1"
+                      inputmode="decimal"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <p id="clamp-notice" class="clamp-notice hidden" role="status" aria-live="polite"></p>
+
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Recalculate</button>
+                <span class="helper">Updates automatically as you type &bull; Capped at 150 years</span>
+              </div>
+            </form>
+          </div>
+
+          <div class="card summary-panel" aria-live="polite">
+            <div class="card-header">
+              <h2>Projection Summary</h2>
+              <span class="badge badge-basis" id="summary-basis-badge">Nominal Dollars</span>
+            </div>
+
+            <div id="sustainability-banner" class="status-banner status-positive">
+              <strong id="sustainability-title">Perpetual &mdash; Real Principal Preserved</strong>
+              <span id="sustainability-detail"></span>
+            </div>
+
+            <div class="summary-grid">
+              <div class="kpi-card kpi-primary">
+                <h3>Final Endowment Value</h3>
+                <p class="kpi-value" id="final-value">$0</p>
+                <span class="kpi-sub" id="final-value-sub"></span>
+              </div>
+
+              <div class="kpi-card">
+                <h3>Total Charitable Distributions</h3>
+                <p class="kpi-value" id="total-distributions">$0</p>
+                <span class="kpi-sub" id="total-distributions-sub"></span>
+              </div>
+
+              <div class="kpi-card">
+                <h3>Net Investment Growth</h3>
+                <p class="kpi-value" id="investment-growth">$0</p>
+                <span class="kpi-sub" id="investment-growth-sub"></span>
+              </div>
+
+              <div class="kpi-card">
+                <h3>Total Admin Fees Paid</h3>
+                <p class="kpi-value" id="total-admin-fees">$0</p>
+                <span class="kpi-sub" id="total-admin-fees-sub"></span>
+              </div>
+
+              <div class="kpi-card">
+                <h3>Capital Contributed</h3>
+                <p class="kpi-value" id="total-contributions">$0</p>
+                <span class="kpi-sub" id="total-contributions-sub"></span>
+              </div>
+
+              <div class="kpi-card">
+                <h3>Real Purchasing Power</h3>
+                <p class="kpi-value" id="real-retention">100%</p>
+                <span class="kpi-sub" id="real-retention-sub">Of initial gift in today&rsquo;s dollars</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="fee-impact-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="fee-impact-heading">Administrative Fee Impact</h2>
+              <p class="muted">
+                Measures both the direct fees deducted and the compounded loss in ending endowment
+                principal and cumulative charitable grantmaking.
+              </p>
+            </div>
+            <span class="badge badge-basis" id="fee-basis-badge">Nominal Dollars</span>
+          </div>
+
+          <div class="impact-grid">
+            <div class="impact-card impact-highlight">
+              <h3>Total Economic Cost of Fees</h3>
+              <p class="kpi-value" id="fee-total-cost">$0</p>
+              <span class="kpi-sub" id="fee-multiplier-sub">Ending value + distributions lost</span>
+            </div>
+
+            <div class="impact-card">
+              <h3>Ending Balance Lost to Fees</h3>
+              <p class="kpi-value" id="fee-ending-lost">$0</p>
+              <span class="kpi-sub">No-fee minus with-fee final value</span>
+            </div>
+
+            <div class="impact-card">
+              <h3>Distributions Lost to Fees</h3>
+              <p class="kpi-value" id="fee-distributions-lost">$0</p>
+              <span class="kpi-sub">Cumulative foregone grantmaking</span>
+            </div>
+
+            <div class="impact-card">
+              <h3>Direct Admin Fees Paid</h3>
+              <p class="kpi-value" id="fees-paid">$0</p>
+              <span class="kpi-sub">Cumulative fee outflows</span>
+            </div>
+
+            <div class="impact-card">
+              <h3>Final Value: With vs. No Fees</h3>
+              <p class="kpi-value kpi-value-pair">
+                <span id="final-with-fees">$0</span>
+                <span class="pair-sep">vs.</span>
+                <span id="final-without-fees">$0</span>
+              </p>
+              <span class="kpi-sub">With fees vs. 0% fee baseline</span>
+            </div>
+          </div>
+
+          <div class="chart-box chart-box-tall" id="fee-impact-chart-container">
+            <canvas
+              id="fee-impact-chart"
+              role="img"
+              aria-label="Line chart comparing endowment value over time with and without administrative fees"
+            ></canvas>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="growth-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="growth-heading">Endowment Trajectory &amp; Annual Grantmaking</h2>
+              <p class="muted">
+                Tracks portfolio value against initial gift purchasing power alongside annual
+                charitable distributions.
+              </p>
+            </div>
+            <span class="badge badge-basis" id="charts-basis-badge">Nominal Dollars</span>
+          </div>
+
+          <div class="chart-grid">
+            <div class="chart-panel">
+              <h3 class="chart-title">Endowment Value Over Time</h3>
+              <div class="chart-box" id="endowment-chart-container">
+                <canvas
+                  id="endowment-chart"
+                  role="img"
+                  aria-label="Line chart of projected endowment value over time compared with initial gift"
+                ></canvas>
+              </div>
+            </div>
+
+            <div class="chart-panel">
+              <h3 class="chart-title">Annual Charitable Distributions</h3>
+              <div class="chart-box" id="distribution-chart-container">
+                <canvas
+                  id="distribution-chart"
+                  role="img"
+                  aria-label="Line chart of projected annual charitable distributions over time"
+                ></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="breakdown-heading">
+          <div class="table-header">
+            <div>
+              <h2 id="breakdown-heading">Year-by-Year Schedule</h2>
+              <p class="muted" id="table-basis-subtitle">
+                Showing Nominal Dollars. CSV export includes both Nominal and Real (Today&rsquo;s $)
+                columns.
+              </p>
+            </div>
+            <div class="table-actions no-print">
+              <button id="export-csv" type="button" class="btn-primary">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" aria-label="Scrollable year-by-year schedule">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Year</th>
+                  <th scope="col">Starting Balance</th>
+                  <th scope="col">Annual Contributions</th>
+                  <th scope="col">Distributions</th>
+                  <th scope="col">Admin Fees</th>
+                  <th scope="col">Investment Growth</th>
+                  <th scope="col">Ending Balance</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-body"></tbody>
+              <tfoot id="breakdown-foot"></tfoot>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="methodology-footer">
+        <h3>Methodology &amp; Accounting Notes</h3>
+        <ul>
+          <li>
+            <strong>Quarterly Compounding:</strong> Investment returns compound at the effective
+            quarterly rate <code>(1 + r)<sup>0.25</sup> &minus; 1</code>, supporting negative returns
+            and early market shocks.
+          </li>
+          <li>
+            <strong>Institutional Fee &amp; Spending Accrual:</strong> Annual spending and
+            administrative fee rates accrue at <code>rate / 4</code> per quarter. Administrative
+            fees are always assessed on current post-growth AUM, never on a lagged smoothing window.
+          </li>
+          <li>
+            <strong>Conservation of Money:</strong> Outflows can never exceed available post-growth
+            balance. Contractual administrative fees are settled first up to available balance, and
+            distributions are capped at the remainder, preserving
+            <code>Start + Contributions + Growth &minus; Distributions &minus; Fees = End</code>
+            on every quarter and year.
+          </li>
+          <li>
+            <strong>Real (Today&rsquo;s Dollars):</strong> Balances and cash flows are deflated by
+            <code>(1 + inflation)<sup>t</sup></code>, with real investment growth reconciled to net
+            purchasing-power change.
+          </li>
+        </ul>
+      </footer>
     </div>
-
-    <script src="app.js"></script>
   </body>
 </html>
